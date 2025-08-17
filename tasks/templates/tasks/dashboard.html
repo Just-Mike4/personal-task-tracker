@@ -1,0 +1,412 @@
+{% extends 'tasks/base.html' %}
+
+{% block title %}Dashboard - Task Manager{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    <h2>Dashboard</h2>
+    <div style="display: flex; gap: 1rem; align-items: center;">
+        <div>
+            <a href="?view=week" class="btn {% if view_type == 'week' %}btn-primary{% else %}btn-secondary{% endif %}">
+                Week View
+            </a>
+            <a href="?view=all" class="btn {% if view_type == 'all' %}btn-primary{% else %}btn-secondary{% endif %}">
+                All Tasks
+            </a>
+        </div>
+        <button onclick="openProjectModal()" class="btn btn-primary">
+            ➕ New Project
+        </button>
+    </div>
+</div>
+
+<div class="task-table">
+    <style>
+        .task-table {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+
+        .project-row {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1rem;
+            font-weight: 600;
+            font-size: 1.1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .task-row {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid #e1e5e9;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background-color 0.2s;
+        }
+
+        .task-row:hover {
+            background: #f8f9fa;
+        }
+
+        .task-row:last-child {
+            border-bottom: none;
+        }
+
+        .task-info {
+            flex: 1;
+        }
+
+        .task-name {
+            font-weight: 500;
+            margin-bottom: 0.25rem;
+        }
+
+        .task-meta {
+            font-size: 0.875rem;
+            color: #666;
+        }
+
+        .task-actions {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        .status-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        .status-pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-in_progress {
+            background: #cce5ff;
+            color: #004085;
+        }
+
+        .status-done {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .add-task-btn {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.3);
+            padding: 0.4rem 0.8rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+
+        .add-task-btn:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: #666;
+        }        
+        .btn-secondary {
+            background: #e1e5e9;
+            color: #333;
+            border: 1px solid #ccc;
+        }
+        .btn-secondary:hover {
+            background: #d1d5db;
+            color: #222;
+        }
+    </style>
+
+    {% for project in projects %}
+    <div class="project-section">
+        <div class="project-row">
+            <span>{{ project.project }}</span>
+            <button onclick="openTaskModal({{ project.id }})" class="add-task-btn">
+                ➕ Add Task
+            </button>
+        </div>
+        
+        {% if view_type == 'week' %}
+            {% for task in project.week_tasks %}
+            <div class="task-row">
+                <div class="task-info">
+                    <div class="task-name">{{ task.task }}</div>
+                    <div class="task-meta">
+                        Due: {{ task.best_finished_before|date:"M j, Y g:i A" }}
+                        {% if task.finished_at %}
+                        | Completed: {{ task.finished_at|date:"M j, Y g:i A" }}
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="task-actions">
+                    <span class="status-badge status-{{ task.status }}">
+                        {{ task.get_status_display }}
+                    </span>
+                    {% if task.status != 'done' %}
+                    <select onchange="updateTaskStatus({{ task.id }}, this.value)" 
+                            style="padding: 0.25rem; border-radius: 4px; border: 1px solid #ddd;">
+                        <option value="pending" {% if task.status == 'pending' %}selected{% endif %}>Pending</option>
+                        <option value="in_progress" {% if task.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+                        <option value="done" {% if task.status == 'done' %}selected{% endif %}>Done</option>
+                    </select>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="task-row" style="color: #666; font-style: italic;">
+                No tasks for this week
+            </div>
+            {% endfor %}
+        {% else %}
+            {% for task in project.all_tasks %}
+            <div class="task-row">
+                <div class="task-info">
+                    <div class="task-name">{{ task.task }}</div>
+                    <div class="task-meta">
+                        Due: {{ task.best_finished_before|date:"M j, Y g:i A" }}
+                        {% if task.finished_at %}
+                        | Completed: {{ task.finished_at|date:"M j, Y g:i A" }}
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="task-actions">
+                    <span class="status-badge status-{{ task.status }}">
+                        {{ task.get_status_display }}
+                    </span>
+                    {% if task.status != 'done' %}
+                    <select onchange="updateTaskStatus({{ task.id }}, this.value)" 
+                            style="padding: 0.25rem; border-radius: 4px; border: 1px solid #ddd;">
+                        <option value="pending" {% if task.status == 'pending' %}selected{% endif %}>Pending</option>
+                        <option value="in_progress" {% if task.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+                        <option value="done" {% if task.status == 'done' %}selected{% endif %}>Done</option>
+                    </select>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="task-row" style="color: #666; font-style: italic;">
+                No tasks yet
+            </div>
+            {% endfor %}
+        {% endif %}
+    </div>
+    {% empty %}
+    <div class="empty-state">
+        <h3>No projects yet</h3>
+        <p>Create your first project to get started!</p>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Project Modal -->
+<div id="projectModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeProjectModal()">&times;</span>
+        <h3 style="margin-bottom: 1.5rem;">Create New Project</h3>
+        <form id="projectForm">
+            <div class="form-group">
+                <label for="projectName">Project Name:</label>
+                <input type="text" class="form-control" id="projectName" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Create Project</button>
+        </form>
+    </div>
+</div>
+
+<!-- Task Modal -->
+<div id="taskModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeTaskModal()">&times;</span>
+        <h3 style="margin-bottom: 1.5rem;">Create New Task</h3>
+        <form id="taskForm">
+            <div class="form-group">
+                <label for="taskName">Task Name:</label>
+                <input type="text" class="form-control" id="taskName" required>
+            </div>
+            <div class="form-group">
+                <label for="taskDeadline">Deadline:</label>
+                <input type="datetime-local" class="form-control" id="taskDeadline" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Create Task</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentProjectId = null;
+
+    function openProjectModal() {
+        document.getElementById('projectModal').style.display = 'block';
+    }
+
+    function closeProjectModal() {
+        document.getElementById('projectModal').style.display = 'none';
+        document.getElementById('projectForm').reset();
+    }
+
+    function openTaskModal(projectId) {
+        currentProjectId = projectId;
+        document.getElementById('taskModal').style.display = 'block';
+        // Set deadline to upcoming Saturday
+        const deadlineInput = document.getElementById('taskDeadline');
+        const now = new Date();
+        const dayOfWeek = now.getDay(); // 0 = Sunday, 6 = Saturday
+        let daysUntilSaturday = (6 - dayOfWeek);
+        if (daysUntilSaturday < 0) {
+            daysUntilSaturday += 7;
+        }
+        const nextSaturday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysUntilSaturday);
+        // Set time to 23:59
+        nextSaturday.setHours(23, 59, 0, 0);
+        // Format as yyyy-MM-ddTHH:mm for input[type=datetime-local]
+        const pad = n => n.toString().padStart(2, '0');
+        const formatted = `${nextSaturday.getFullYear()}-${pad(nextSaturday.getMonth() + 1)}-${pad(nextSaturday.getDate())}T${pad(nextSaturday.getHours())}:${pad(nextSaturday.getMinutes())}`;
+        deadlineInput.value = formatted;
+    }
+
+    function closeTaskModal() {
+        document.getElementById('taskModal').style.display = 'none';
+        document.getElementById('taskForm').reset();
+        currentProjectId = null;
+    }
+
+    // Close modals when clicking outside
+    window.onclick = function(event) {
+        let projectModal = document.getElementById('projectModal');
+        let taskModal = document.getElementById('taskModal');
+        if (event.target == projectModal) {
+            closeProjectModal();
+        }
+        if (event.target == taskModal) {
+            closeTaskModal();
+        }
+    }
+
+    // Project form submission
+    document.getElementById('projectForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const projectName = document.getElementById('projectName').value;
+        
+        try {
+            const response = await fetch('/api/create-project/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify({
+                    project: projectName
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                location.reload(); // Refresh to show new project
+            } else {
+                alert('Error creating project');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error creating project');
+        }
+    });
+
+    // Task form submission
+    document.getElementById('taskForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const taskName = document.getElementById('taskName').value;
+        const deadline = document.getElementById('taskDeadline').value;
+        
+        try {
+            const response = await fetch('/api/create-task/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify({
+                    project_id: currentProjectId,
+                    task: taskName,
+                    deadline: deadline
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                location.reload(); // Refresh to show new task
+            } else {
+                alert('Error creating task');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error creating task');
+        }
+    });
+
+    // Update task status
+    async function updateTaskStatus(taskId, newStatus) {
+        try {
+            const response = await fetch('/api/update-task-status/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify({
+                    task_id: taskId,
+                    status: newStatus
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                if (newStatus === 'done') {
+                    // Refresh page to remove completed task from week view
+                    location.reload();
+                }
+            } else {
+                alert('Error updating task status');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error updating task status');
+        }
+    }
+
+    // Get CSRF token
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+</script>
+{% endblock %}
